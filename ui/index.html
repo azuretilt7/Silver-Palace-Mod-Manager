@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Silver Palace · Mod Manager</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --text:#f4f2fb; --muted:rgba(240,236,255,.62); --faint:rgba(240,236,255,.38);
+  --accent:#c9b8ff; --accent2:#ffb8d9; --ok:#8ff0c4; --warn:#ffd08a; --bad:#ff8f9f;
+  --r-xl:28px; --r-lg:20px; --r-md:14px;
+  --glass-bg:linear-gradient(135deg,rgba(52,46,78,.58),rgba(30,27,46,.52) 60%,rgba(44,38,66,.56));
+  --base:#191626;
+  --glass-border:rgba(255,255,255,.22);
+  --spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text);
+  background:var(--base);overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
+button,input,select{font:inherit;color:inherit}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- living background ---------- */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden;
+  background:radial-gradient(1200px 800px at 15% 0%,#2b2545 0%,transparent 60%),
+             radial-gradient(1000px 700px at 100% 100%,#2d2036 0%,transparent 60%),var(--base)}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.32;mix-blend-mode:screen;animation:float 26s ease-in-out infinite alternate}
+.b1{width:560px;height:560px;left:-120px;top:-80px;background:radial-gradient(circle,#7a64d8,transparent 65%)}
+.b2{width:620px;height:620px;right:-160px;top:10%;background:radial-gradient(circle,#b8578f,transparent 65%);animation-duration:32s}
+.b3{width:520px;height:520px;left:30%;bottom:-200px;background:radial-gradient(circle,#3f8fb3,transparent 65%);animation-duration:38s}
+.b4{width:380px;height:380px;left:55%;top:30%;background:radial-gradient(circle,#9d92c9,transparent 65%);opacity:.14;animation-duration:22s}
+@keyframes float{0%{transform:translate(0,0) scale(1)}50%{transform:translate(80px,60px) scale(1.12)}100%{transform:translate(-60px,30px) scale(.94)}}
+.bg::after{content:"";position:absolute;inset:0;opacity:.07;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ---------- liquid glass ---------- */
+.glass{position:relative;background:var(--glass-bg);
+  -webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);
+  border-radius:var(--r-xl);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.05),
+             inset 0 0 0 1px rgba(255,255,255,.10),0 18px 50px -12px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.2)}
+/* specular rim: brighter on the top-left, fading around the edge */
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(140deg,rgba(255,255,255,.42),rgba(255,255,255,.06) 30%,rgba(255,255,255,0) 55%,rgba(255,255,255,.12) 85%,rgba(255,255,255,.26));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* inner sheen */
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 60% at 20% -10%,rgba(255,255,255,.09),transparent 55%)}
+.glass>*{position:relative;z-index:1}
+/* refraction (Chromium supports SVG filters in backdrop-filter) */
+@supports (backdrop-filter:url(#liquid)){
+  .liquid{-webkit-backdrop-filter:url(#liquid) blur(16px) saturate(170%);backdrop-filter:url(#liquid) blur(16px) saturate(170%)}
+}
+.pill{border-radius:999px}
+
+.app{position:relative;z-index:1;height:100vh;display:grid;grid-template-rows:auto 1fr;gap:16px;padding:16px}
+
+/* ---------- top bar ---------- */
+.bar{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 20px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:650;letter-spacing:.2px;font-size:16px;white-space:nowrap}
+.logo .gem{width:34px;height:34px;border-radius:10px;box-shadow:0 0 18px rgba(160,130,240,.45)}
+.logo small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);letter-spacing:.3px}
+.spacer{flex:1}
+.chip{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.12);color:var(--muted);font-size:12.5px;max-width:420px;cursor:pointer;transition:.2s}
+.chip:hover{background:rgba(255,255,255,.12);color:var(--text)}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.dot.warn{background:var(--warn);box-shadow:0 0 10px var(--warn)} .dot.bad{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;
+  padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.12);
+  transition:transform .35s var(--spring),background .2s,box-shadow .2s;white-space:nowrap;font-weight:550}
+.btn:hover{background:rgba(255,255,255,.18);transform:translateY(-1px) scale(1.03)}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.45;pointer-events:none}
+.btn.icon{padding:9px;width:38px;height:38px}
+.btn.primary{color:#1d1536;background:linear-gradient(160deg,#ffffff,#dcd2ff 40%,#ffc3df);
+  box-shadow:inset 0 1px 0 #fff,0 6px 26px -4px rgba(200,170,255,.75)}
+.btn.primary:hover{box-shadow:inset 0 1px 0 #fff,0 10px 34px -4px rgba(220,180,255,.95)}
+.btn.play{padding:11px 26px;font-size:15px}
+.btn.danger:hover{background:rgba(255,120,140,.25)}
+.btn.sm{padding:6px 12px;font-size:12.5px}
+a.btn{text-decoration:none;color:inherit}
+.btn.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stamp{font-size:12px;color:var(--faint);white-space:nowrap}
+.catbar{display:flex;margin:0 4px 14px}
+
+/* ---------- layout ---------- */
+.main{display:grid;grid-template-columns:minmax(270px,310px) 1fr;gap:16px;min-height:0}
+.panel{display:flex;flex-direction:column;min-height:0;padding:18px}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:1.6px;color:var(--muted);font-weight:600;margin:2px 4px 12px}
+.scroll{overflow:auto;min-height:0;margin:0 -8px;padding:4px 8px 8px}
+
+/* ---------- slots ---------- */
+.slots{display:flex;flex-direction:column;gap:6px}
+.slot{position:relative;display:flex;align-items:center;gap:12px;min-width:0;border-radius:var(--r-lg);padding:7px 12px 7px 7px;cursor:pointer;
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);
+  transition:transform .4s var(--spring),background .25s,border-color .25s,box-shadow .25s}
+.slot:hover{transform:translateX(3px);background:rgba(255,255,255,.075)}
+.slot.sel{background:linear-gradient(100deg,rgba(201,184,255,.2),rgba(255,255,255,.05));border-color:rgba(201,184,255,.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px -12px rgba(150,120,230,.6)}
+.slot .ava{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;
+  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 10px rgba(0,0,0,.3);font-size:18px;font-weight:700;color:rgba(255,255,255,.8)}
+.slot .ava img{width:100%;height:100%;object-fit:cover}
+.slot.on .ava{box-shadow:0 0 0 2px var(--ok),0 0 14px rgba(143,240,196,.4)}
+.slot .txt{flex:1;min-width:0}
+.slot .nm{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .st{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.on .st{color:var(--ok)}
+.slot .cnt{flex:none;min-width:22px;height:22px;padding:0 7px;border-radius:11px;font-size:11px;font-weight:700;
+  display:grid;place-items:center;background:rgba(255,255,255,.12)}
+.slots.special{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.pickgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+
+/* ---------- detail panel ---------- */
+.head{display:flex;align-items:center;gap:16px;padding:4px 4px 16px}
+.head .ava{width:76px;height:76px;border-radius:24px;overflow:hidden;flex:none;display:grid;place-items:center;font-size:30px;font-weight:700;
+  background:linear-gradient(145deg,rgba(255,255,255,.3),rgba(255,255,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 30px -8px rgba(0,0,0,.6)}
+.head .ava img{width:100%;height:100%;object-fit:cover}
+.head h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
+.head p{color:var(--muted);font-size:13px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
+.search{display:flex;align-items:center;gap:8px;padding:0 14px;height:38px;border-radius:999px;min-width:220px;flex:1;max-width:360px;
+  background:rgba(0,0,0,.18);box-shadow:inset 0 1px 3px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.1)}
+.search input{background:none;border:0;outline:0;flex:1;user-select:text}
+.search input::placeholder{color:var(--faint)}
+select.glass-sel{appearance:none;height:38px;padding:0 34px 0 14px;border:0;border-radius:999px;cursor:pointer;outline:0;
+  background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='white' stroke-opacity='.7' fill='none' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 13px center;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.12)}
+select.glass-sel option{background:#211b36;color:#fff}
+
+.sec{margin:18px 4px 10px;display:flex;align-items:center;gap:10px}
+.sec h3{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:600}
+.sec .line{flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.18),transparent)}
+
+/* installed list */
+.inst{display:flex;flex-direction:column;gap:8px}
+.irow{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 8px;border-radius:var(--r-lg);
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);transition:.25s}
+.irow.on{background:linear-gradient(100deg,rgba(143,240,196,.16),rgba(255,255,255,.05));border-color:rgba(143,240,196,.35)}
+.irow .th{width:64px;height:48px;border-radius:12px;overflow:hidden;flex:none;background:rgba(255,255,255,.08);display:grid;place-items:center;color:var(--faint);font-size:11px}
+.irow .th img{width:100%;height:100%;object-fit:cover}
+.irow .info{flex:1;min-width:0}
+.irow .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow .s{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:6px;background:rgba(255,255,255,.12);color:var(--muted);margin-right:4px;font-weight:600}
+.tag.up{background:rgba(255,208,138,.25);color:var(--warn)}
+.tag.w{background:rgba(255,143,159,.2);color:var(--bad)}
+
+/* toggle */
+.sw{width:50px;height:30px;border-radius:999px;position:relative;cursor:pointer;flex:none;border:0;
+  background:rgba(0,0,0,.25);box-shadow:inset 0 1px 3px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.12);transition:background .3s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:linear-gradient(160deg,#fff,#e5e0f5);box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 -1px 2px rgba(0,0,0,.1);transition:transform .45s var(--spring),width .2s}
+.sw:active::after{width:30px}
+.sw.on{background:linear-gradient(90deg,#68e0ad,#8ff0c4);box-shadow:inset 0 1px 2px rgba(0,0,0,.2),0 0 16px rgba(143,240,196,.45)}
+.sw.on::after{transform:translateX(20px)}
+.sw.on:active::after{transform:translateX(14px)}
+
+/* catalog cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{border-radius:var(--r-lg);overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);
+  display:flex;flex-direction:column;transition:transform .45s var(--spring),box-shadow .3s,background .3s}
+.card:hover{transform:translateY(-4px);background:rgba(255,255,255,.1);box-shadow:0 18px 40px -14px rgba(0,0,0,.7)}
+.card .img{position:relative;aspect-ratio:16/10;overflow:hidden;background:rgba(255,255,255,.05);cursor:pointer}
+.card .img img{width:100%;height:100%;object-fit:cover;transition:transform .6s,filter .3s}
+.card:hover .img img{transform:scale(1.05)}
+.card .badge{position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:650;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:rgba(20,15,35,.45);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.card .badge.r{left:auto;right:8px}
+.card .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card .t{font-weight:650;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.card .m{display:flex;gap:10px;color:var(--faint);font-size:12px}
+.card .act{margin-top:auto}
+.dl{width:100%;position:relative;overflow:hidden}
+.dl .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(255,255,255,.35),rgba(255,255,255,.6));transition:width .3s;z-index:0}
+.dl span{position:relative;z-index:1}
+.dl.done{background:rgba(143,240,196,.18);color:var(--ok);box-shadow:inset 0 0 0 1px rgba(143,240,196,.35)}
+
+.empty{padding:40px;text-align:center;color:var(--faint)}
+.notice{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--r-lg);margin:0 4px 12px;
+  background:linear-gradient(100deg,rgba(255,208,138,.16),rgba(255,255,255,.04));border:1px solid rgba(255,208,138,.3);font-size:13px}
+.notice b{color:var(--warn)}
+.notice .spacer{flex:1}
+
+/* ---------- jobs dock ---------- */
+.dock{position:fixed;right:20px;bottom:20px;z-index:20;display:flex;flex-direction:column;gap:10px;width:340px}
+.job{padding:12px 14px;border-radius:var(--r-lg);animation:pop .5s var(--spring)}
+.job .t{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .s{font-size:12px;color:var(--muted);margin-top:2px}
+.job .bar2{height:5px;border-radius:5px;background:rgba(0,0,0,.25);margin-top:8px;overflow:hidden}
+.job .bar2 i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#c9b8ff,#ffb8d9);transition:width .3s}
+.job.err .s{color:var(--bad)} .job.ok .s{color:var(--ok)}
+@keyframes pop{from{opacity:0;transform:translateY(20px) scale(.9)}to{opacity:1;transform:none}}
+
+/* ---------- modal ---------- */
+.veil{position:fixed;inset:0;z-index:30;background:rgba(8,6,16,.5);display:grid;place-items:center;animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.modal{background:linear-gradient(135deg,rgba(44,39,66,.94),rgba(31,28,47,.95) 60%,rgba(42,34,58,.94));width:min(820px,92vw);max-height:88vh;display:flex;flex-direction:column;padding:22px;animation:pop .45s var(--spring)}
+.modal.sm{width:min(560px,92vw)}
+.modal h2{font-size:21px;font-weight:700;margin-bottom:4px}
+.modal .sub{color:var(--muted);font-size:13px;margin-bottom:14px;word-break:break-all}
+.modal .x{position:absolute;top:14px;right:14px;z-index:2}
+.gal{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px}
+.gal img{height:220px;border-radius:14px;flex:none}
+.desc{white-space:pre-wrap;color:rgba(240,236,255,.82);font-size:13px;user-select:text}
+.files{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
+.frow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06)}
+.frow .info{flex:1;min-width:0}
+.frow .info div:first-child{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .info div:last-child{font-size:12px;color:var(--faint)}
+.field{margin:12px 0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600;letter-spacing:.3px}
+.field .row{display:flex;gap:8px;align-items:center}
+.inp{flex:1;height:38px;padding:0 14px;border-radius:12px;border:0;outline:0;background:rgba(0,0,0,.2);user-select:text;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.1)}
+.opt{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}
+.opt .info{flex:1}
+.opt .info div:last-child{font-size:12px;color:var(--faint)}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.22);box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+.seg button{border:0;background:none;padding:6px 13px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:550;font-size:12.5px;transition:.3s var(--spring)}
+.seg button.on{background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(225,215,255,.9));color:#1d1536;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.menu{background:linear-gradient(135deg,rgba(46,41,68,.96),rgba(32,29,48,.97));position:fixed;z-index:40;min-width:210px;padding:6px;border-radius:16px;animation:pop .3s var(--spring)}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-radius:10px;cursor:pointer}
+.menu button:hover{background:rgba(255,255,255,.14)}
+.menu hr{border:0;height:1px;background:rgba(255,255,255,.1);margin:4px 6px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="liquid" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.012" numOctaves="2" seed="7" result="n"/>
+    <feGaussianBlur in="n" stdDeviation="2" result="nb"/>
+    <feDisplacementMap in="SourceGraphic" in2="nb" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+
+<div class="app">
+  <header class="glass liquid pill bar">
+    <div class="logo"><img class="gem" src="/icon.png" alt=""><div>Silver Palace<small>Mod Manager · GameBanana</small></div></div>
+    <div class="spacer"></div>
+    <div class="chip" id="gameChip" title="Game folder"><i class="dot" id="gameDot"></i><span id="gameText">Looking for the game…</span></div>
+    <button class="btn icon" id="btnAdd" title="Install a mod from a file">＋</button>
+    <button class="btn icon" id="btnRefresh" title="Refresh the catalog">⟳</button>
+    <button class="btn icon" id="btnSettings" title="Settings">⚙</button>
+    <button class="btn primary play" id="btnPlay">▶ Play</button>
+  </header>
+
+  <div class="main">
+    <aside class="glass panel">
+      <h2>Character slots</h2>
+      <div class="scroll">
+        <div class="slots special" id="specialSlots"></div>
+        <div class="slots" id="slots"></div>
+      </div>
+    </aside>
+    <section class="glass panel" id="detail"></section>
+  </div>
+</div>
+<div class="dock" id="dock"></div>
+
+<script>
+const $ = (s, el=document) => el.querySelector(s);
+const h = (tag, attrs={}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (k === 'html') e.innerHTML = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+const api = async (path, body) => {
+  const r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+const fmtN = n => n >= 1000 ? (n/1000).toFixed(n>=10000?0:1)+'k' : String(n||0);
+const fmtSize = b => b > 1048576 ? (b/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(b/1024))+' KB';
+const fmtDate = t => t ? new Date(t*1000).toLocaleDateString() : '';
+const initial = s => (s||'?').trim()[0].toUpperCase();
+
+const S = { state:null, chars:[], gb:[], gbErr:'', sel:'all', q:'', sort:'new', toasts:{}, revealed:new Set(), seenJobs:new Set() };
+const GENERAL = 'general', ALL = 'all';
+
+function modsForSlot(slot) {
+  const mods = S.state?.mods || [];
+  if (slot === ALL) return mods;
+  if (slot === GENERAL) return mods.filter(m => !m.charId);
+  return mods.filter(m => m.charId === slot);
+}
+function gbForSlot(slot) {
+  if (slot === ALL) return S.gb;
+  if (slot === GENERAL) return S.gb.filter(m => !m.charId);
+  return S.gb.filter(m => m.charId === slot);
+}
+const slotName = slot => slot === ALL ? 'All mods' : slot === GENERAL ? 'General' : (S.chars.find(c=>c.id===slot)?.name || 'Character');
+const slotIcon = slot => S.chars.find(c=>c.id===slot)?.icon || '';
+
+/* ---------------- slots ---------------- */
+function renderSlots() {
+  const mk = (slot, name, icon, glyph) => {
+    const mods = modsForSlot(slot), act = mods.filter(m=>m.active);
+    const status = act.length ? (act.length === 1 ? act[0].name : `Active: ${act.length}`) : (mods.length ? 'Original' : 'Empty');
+    const el = h('div', {class:`slot ${S.sel===slot?'sel':''} ${act.length?'on':''}`, onclick:()=>{S.sel=slot; S.q=''; render();}},
+      h('div',{class:'ava'}, icon ? h('img',{src:icon,alt:'',loading:'lazy'}) : (glyph || initial(name))),
+      h('div',{class:'txt'}, h('div',{class:'nm'}, name), h('div',{class:'st'}, status)),
+      mods.length ? h('div',{class:'cnt'}, mods.length) : null);
+    return el;
+  };
+  $('#specialSlots').replaceChildren(mk(ALL,'All mods','', '✦'), mk(GENERAL,'General','', '⚙'));
+  $('#slots').replaceChildren(...S.chars.map(c => mk(c.id, c.name, c.icon)));
+}
+
+/* ---------------- detail ---------------- */
+function render() { renderSlots(); renderDetail(); }
+
+function renderDetail() {
+  const slot = S.sel, st = S.state;
+  const d = $('#detail');
+  const keepScroll = $('.scroll', d)?.scrollTop || 0;
+  const inst = modsForSlot(slot).sort((a,b)=>(b.active-a.active)||(b.installedAt-a.installedAt));
+  const active = inst.filter(m=>m.active);
+  const icon = slotIcon(slot);
+
+  const head = h('div',{class:'head'},
+    h('div',{class:'ava'}, icon ? h('img',{src:icon,alt:''}) : (slot===ALL?'✦':slot===GENERAL?'⚙':initial(slotName(slot)))),
+    h('div',{style:'flex:1;min-width:0'},
+      h('h1',{}, slotName(slot)),
+      h('p',{}, slot===ALL ? `Mods installed: ${inst.length}, active: ${active.length}`
+        : slot===GENERAL ? 'Gameplay, interface, graphics and more. You can enable several at once'
+        : active.length ? `Wearing: ${active.map(m=>m.name).join(', ')}` : 'This slot is using the original look')),
+    active.length && slot!==ALL ? h('button',{class:'btn sm', onclick:()=>Promise.all(active.map(m=>toggle(m.key,false)))}, 'Reset slot') : null);
+
+  const notices = [];
+  if (st && !st.game.found) notices.push(h('div',{class:'notice'}, h('div',{}, h('b',{},'Game not found. '), 'Choose the Silver Palace folder, and the rest is automatic.'),
+    h('div',{class:'spacer'}), h('button',{class:'btn sm primary', onclick:pickGame}, 'Choose folder')));
+  if (st?.game.running) notices.push(h('div',{class:'notice'}, h('div',{}, h('b',{},'The game is running. '), 'Close it to turn mods on or off. Changes take effect the next time you start it.')));
+  if (st?.game.unmanaged?.length) notices.push(h('div',{class:'notice'},
+    h('div',{}, h('b',{},`Manually installed mods found: ${st.game.unmanaged.length}. `), 'Import them to manage them with slots?'),
+    h('div',{class:'spacer'}), h('button',{class:'btn sm primary', onclick:async()=>{ const j=await api('/api/import-unmanaged',{}); track(j); }}, 'Import')));
+
+  // installed
+  const instBox = inst.length ? h('div',{class:'inst'}, ...inst.map(installedRow)) :
+    h('div',{class:'empty', style:'padding:16px'}, slot===ALL ? 'Nothing installed yet. Pick a mod below and click Download.' : 'No mods in this slot yet.');
+
+  // catalog
+  const tools = h('div',{class:'tools'},
+    h('div',{class:'search'}, '⌕', h('input',{placeholder:'Search GameBanana…', value:S.q, oninput:e=>{S.q=e.target.value; renderCatalog();}})),
+    h('select',{class:'glass-sel', onchange:e=>{S.sort=e.target.value; renderCatalog();}},
+      ...[['new','Newest'],['upd','Recently updated'],['likes','Most liked'],['views','Most viewed']].map(([v,t])=>h('option',{value:v, selected:S.sort===v},t))),
+    h('a',{class:'btn sm', href:'https://gamebanana.com/games/24145', target:'_blank'}, 'GameBanana ↗'));
+
+  const scroll = h('div',{class:'scroll'},
+    ...notices,
+    h('div',{class:'sec'}, h('h3',{}, 'Installed'), h('div',{class:'line'})),
+    instBox,
+    h('div',{class:'sec'}, h('h3',{}, 'GameBanana catalog'), h('div',{class:'line'}), h('span',{class:'stamp', id:'stamp'}, stampText())),
+    h('div',{class:'catbar'}, tools),
+    h('div',{id:'catalog'}));
+  d.replaceChildren(head, scroll);
+  renderCatalog();
+  scroll.scrollTop = keepScroll;
+}
+
+const stampText = () => !S.gbAt ? '' : (S.gbErr ? 'Can’t reach GameBanana, list from ' : 'Updated at ')
+  + new Date(S.gbAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+function installedRow(m) {
+  const variants = m.variants || [];
+  const kinds = (m.kinds||[]).map(k=>({pak:'PAK',plugin:'Plugin',xxmi:'XXMI'}[k]||k));
+  const warn = (m.xxmi && !S.state.config.xxmi_mods_path) ? 'Set the XXMI folder in Settings' :
+               (m.plugin && !S.state.config.allow_plugins) ? 'Plugins are turned off in Settings' : '';
+  return h('div',{class:`irow ${m.active?'on':''}`},
+    h('div',{class:'th'}, m.thumb ? h('img',{src:m.thumb,alt:'',loading:'lazy'}) : 'file'),
+    h('div',{class:'info'},
+      h('div',{class:'t'}, m.name),
+      h('div',{class:'s'},
+        ...kinds.map(k=>h('span',{class:'tag'},k)),
+        m.update ? h('span',{class:'tag up'},'Update available') : null,
+        warn ? h('span',{class:'tag w'},warn) : null,
+        S.sel===ALL ? (m.charName || 'General') + ' · ' : '',
+        m.author ? 'by '+m.author : (m.fileName||''))),
+    variants.length > 1 ? h('select',{class:'glass-sel', title:'Variant', onchange:async e=>{ await act('/api/variant',{key:m.key, variant:+e.target.value}); }},
+      ...variants.map((v,i)=>h('option',{value:i, selected:i===(m.variant||0)}, v.name))) : null,
+    m.update ? h('button',{class:'btn sm primary', onclick:()=>updateMod(m)}, 'Update') : null,
+    h('button',{class:'btn icon', title:'More', onclick:e=>modMenu(e,m)}, '⋯'),
+    h('button',{class:`sw ${m.active?'on':''}`, title: m.active?'Turn off':'Turn on', onclick:()=>toggle(m.key,!m.active)}));
+}
+
+function renderCatalog() {
+  const box = $('#catalog'); if (!box) return;
+  if (S.gbErr && !S.gb.length) { box.replaceChildren(h('div',{class:'empty'}, 'Could not load the GameBanana catalog: '+S.gbErr)); return; }
+  if (!S.gb.length) { box.replaceChildren(h('div',{class:'empty'}, 'Loading catalog…')); return; }
+  const q = S.q.trim().toLowerCase();
+  const nsfw = S.state?.config.nsfw || 'show';
+  let list = gbForSlot(S.sel).filter(m => m.hasFiles !== false);
+  if (q) list = list.filter(m => (m.name+' '+m.author+' '+m.charName).toLowerCase().includes(q));
+  if (nsfw === 'hide') list = list.filter(m => !m.nsfw);
+  const key = {new:m=>-m.added, upd:m=>-m.updated, likes:m=>-m.likes, views:m=>-m.views}[S.sort];
+  list.sort((a,b)=>key(a)-key(b));
+  if (!list.length) { box.replaceChildren(h('div',{class:'empty'}, q ? 'Nothing found.' : 'No mods for this slot on GameBanana yet.')); return; }
+  box.replaceChildren(h('div',{class:'grid'}, ...list.map(card)));
+}
+
+function card(m) {
+  const installed = (S.state?.mods||[]).find(x => x.modId === m.id);
+  const job = Object.values(S.toasts).find(j => j.modId === m.id && j.status === 'running');
+  let btn;
+  if (job) btn = h('button',{class:'btn dl', disabled:true}, h('i',{class:'fill', style:`width:${job.progress||3}%`}), h('span',{}, `${job.stage} ${job.progress?job.progress+'%':''}`));
+  else if (installed && installed.update) btn = h('button',{class:'btn primary dl', onclick:()=>updateMod(installed)}, h('span',{},'⟳ Update'));
+  else if (installed) btn = h('button',{class:'btn dl done', onclick:()=>{ if(!installed.active) toggle(installed.key,true); }}, h('span',{}, installed.active ? '✓ Installed and active' : '✓ Downloaded · turn on'));
+  else btn = h('button',{class:'btn primary dl', onclick:()=>downloadFlow(m)}, h('span',{},'↓ Download'));
+  return h('div',{class:'card'},
+    h('div',{class:'img', onclick:()=>openMod(m)},
+      m.thumb ? h('img',{src:m.thumb, alt:'', loading:'lazy'}) : null,
+      S.sel===ALL||S.sel===GENERAL ? h('span',{class:'badge'}, m.charName || m.rootCat) : null,
+      m.nsfw ? h('span',{class:'badge r'}, '18+') : null),
+    h('div',{class:'body'},
+      h('div',{class:'t', title:m.name, style:'cursor:pointer', onclick:()=>openMod(m)}, m.name),
+      h('div',{class:'m'}, h('span',{},'♥ '+fmtN(m.likes)), h('span',{},'👁 '+fmtN(m.views)), h('span',{style:'margin-left:auto'}, m.author)),
+      h('div',{class:'act'}, btn)));
+}
+
+/* ---------------- actions ---------------- */
+async function act(path, body) {
+  try { await api(path, body); } catch(e) { toast('Error', e.message, 'err'); }
+  await refresh();
+}
+const toggle = (key, active) => act('/api/toggle', {key, active});
+
+async function downloadFlow(m) {
+  // one file -> install straight away; several -> let the user pick a variant
+  let info;
+  try { info = await api('/api/gb/mod?id='+m.id); } catch(e) { return toast('Error', e.message, 'err'); }
+  if (info.files.length <= 1) return install(m.id, info.files[0]?.id, m.name);
+  openMod(m, info, true);
+}
+// one new file -> install it; several (variants) -> let the user pick
+const updateMod = m => m.update.count > 1
+  ? downloadFlow({id:m.modId, name:m.name, charName:m.charName, rootCat:m.rootCat, author:m.author})
+  : install(m.modId, m.update.fileId, m.name);
+async function install(modId, fileId, name) {
+  closeModal();
+  try {
+    const j = await api('/api/install', {modId, fileId, name});
+    j.modId = modId; track(j);
+  } catch(e) { toast('Error', e.message, 'err'); }
+}
+function track(job) { S.toasts[job.id] = job; renderDock(); refresh(); }
+
+async function openMod(m, info, pick) {
+  const body = h('div',{class:'scroll'}, h('div',{class:'empty'},'Loading…'));
+  const modal = showModal(h('div',{},
+    h('h2',{}, m.name), h('div',{class:'sub'}, [m.charName||m.rootCat, m.author && 'by '+m.author].filter(Boolean).join(' · ')), body));
+  try { info = info || await api('/api/gb/mod?id='+m.id); } catch(e){ body.replaceChildren(h('div',{class:'empty'}, e.message)); return; }
+  const doc = new DOMParser().parseFromString((info.text||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li|h\d)>/gi,'\n'), 'text/html');
+  const text = (doc.body.textContent||'').replace(/\n{3,}/g,'\n\n').trim();
+  body.replaceChildren(
+    info.images.length ? h('div',{class:'gal'}, ...info.images.map(src=>h('img',{src, alt:'', loading:'lazy'}))) : null,
+    h('div',{class:'sec', style:'margin-top:4px'}, h('h3',{}, pick ? 'Choose which file to download' : 'Files'), h('div',{class:'line'})),
+    h('div',{class:'files'}, ...info.files.map((f,i)=>h('div',{class:'frow'},
+      h('div',{class:'info'}, h('div',{}, f.name), h('div',{}, [fmtSize(f.size), fmtDate(f.date), f.downloads+' downloads', i===0?'newest':'' , f.desc].filter(Boolean).join(' · '))),
+      h('button',{class:'btn sm primary', onclick:()=>install(m.id, f.id, m.name)}, '↓ Download')))),
+    h('div',{class:'sec'}, h('h3',{}, 'Description'), h('div',{class:'line'}), h('a',{class:'btn sm', href:info.url, target:'_blank'}, 'Open on GameBanana ↗')),
+    h('div',{class:'desc'}, text || '—'));
+}
+
+function modMenu(ev, m) {
+  closeMenu();
+  const chars = [{id:null,name:'General'}, ...S.chars];
+  const menu = h('div',{class:'glass menu', id:'menu'},
+    m.url ? h('button',{onclick:()=>{ window.open(m.url,'_blank'); closeMenu(); }}, 'Open on GameBanana') : null,
+    h('button',{onclick:()=>{ api('/api/open-folder',{key:m.key}); closeMenu(); }}, 'Open mod files'),
+    h('button',{onclick:()=>{ closeMenu(); assignDialog(m, chars); }}, 'Move to another slot…'),
+    h('hr'),
+    h('button',{onclick:async()=>{ closeMenu(); if (confirm(`Delete “${m.name}”? Its files will be removed from the game and from the library.`)) await act('/api/delete',{key:m.key}); }}, 'Delete'));
+  document.body.append(menu);
+  const r = ev.currentTarget.getBoundingClientRect();
+  menu.style.left = Math.min(r.left, innerWidth-230)+'px';
+  menu.style.top = Math.min(r.bottom+6, innerHeight-menu.offsetHeight-10)+'px';
+  setTimeout(()=>document.addEventListener('click', closeMenu, {once:true}));
+}
+const closeMenu = () => $('#menu')?.remove();
+
+function assignDialog(m, chars) {
+  showModal(h('div',{},
+    h('h2',{}, 'Slot for this mod'), h('div',{class:'sub'}, m.name),
+    h('div',{class:'pickgrid'}, ...chars.map(c => h('div',{class:`slot ${m.charId===c.id?'sel':''}`, onclick:async()=>{ closeModal(); await act('/api/assign',{key:m.key, charId:c.id, charName:c.id?c.name:''}); }},
+      h('div',{class:'ava', style:'width:32px;height:32px;font-size:14px'}, c.icon ? h('img',{src:c.icon,alt:''}) : (c.id?initial(c.name):'⚙')), h('div',{class:'txt'}, h('div',{class:'nm'}, c.name)))))), true);
+}
+
+/* ---------------- settings ---------------- */
+function openSettings() {
+  const c = S.state.config, g = S.state.game;
+  const seg = (key, opts) => h('div',{class:'seg'}, ...opts.map(([v,t]) => h('button',{class:c[key]===v?'on':'', onclick:async()=>{ await saveCfg({[key]:v}); openSettings(); }}, t)));
+  const sw = key => h('button',{class:`sw ${c[key]?'on':''}`, onclick:async()=>{ await saveCfg({[key]:!c[key]}); openSettings(); }});
+  const opt = (title, sub, ctrl) => h('div',{class:'opt'}, h('div',{class:'info'}, h('div',{}, title), h('div',{}, sub)), ctrl);
+  const gp = h('input',{class:'inp', value:g.path||'', placeholder:'C:\\Program Files\\SilverPalaceLauncherGlobal'});
+  const xx = h('input',{class:'inp', value:c.xxmi_mods_path||'', placeholder:'Optional'});
+  showModal(h('div',{},
+    h('h2',{}, 'Settings'), h('div',{class:'sub'}, g.version ? 'Game version: '+g.version : ''),
+    h('div',{class:'field'}, h('label',{}, 'Game folder'), h('div',{class:'row'}, gp,
+      h('button',{class:'btn sm', onclick:async()=>{ const r=await api('/api/pick-folder',{}); if(r.path){ gp.value=r.path; await saveCfg({game_path:r.path}); openSettings(); } }}, 'Browse'),
+      h('button',{class:'btn sm', onclick:async()=>{ const r=await api('/api/detect',{}); toast(r.path?'Game found':'Game not found', r.path||'Choose the folder manually', r.path?'ok':'err'); await refresh(); openSettings(); }}, 'Detect'),
+      h('button',{class:'btn sm primary', onclick:async()=>{ await saveCfg({game_path:gp.value}); openSettings(); }}, 'OK'))),
+    g.target ? h('div',{class:'sub', style:'margin-top:-4px'}, 'Mods are placed in: ', h('a',{href:'#', style:'color:var(--accent)', onclick:e=>{e.preventDefault(); api('/api/open-folder',{what:'mods'});}}, g.target)) : null,
+    opt('Where to install .pak mods', 'SpLocalContent: the game’s own mod loading. ~mods: the classic folder Content\\Paks\\~mods.',
+      seg('target', [['splocal','SpLocalContent'],['tilde','~mods']])),
+    opt('One skin per character', 'Turning on a mod turns off this character’s other mods', sw('single_per_slot')),
+    opt('Turn on right after download', 'Click Download and the mod is in the game', sw('auto_activate')),
+    opt('Allow plugins (.asi / .dll)', 'Copied to Binaries\\Win64. They run code on your PC, so install only mods you trust.', sw('allow_plugins')),
+    opt('18+ content', 'NSFW mods in the catalog', seg('nsfw', [['show','Show'],['hide','Hide']])),
+    h('div',{class:'field'}, h('label',{}, 'XXMI / 3DMigoto Mods folder (for XXMI mods)'), h('div',{class:'row'}, xx,
+      h('button',{class:'btn sm', onclick:async()=>{ const r=await api('/api/pick-folder',{}); if(r.path){ await saveCfg({xxmi_mods_path:r.path}); openSettings(); } }}, 'Browse'),
+      h('button',{class:'btn sm primary', onclick:async()=>{ await saveCfg({xxmi_mods_path:xx.value}); openSettings(); }}, 'OK'))),
+    h('div',{class:'opt', style:'gap:8px;flex-wrap:wrap'},
+      h('button',{class:'btn sm', onclick:async()=>{ track(await api('/api/check-updates',{})); }}, '⟳ Check for updates'),
+      h('button',{class:'btn sm', onclick:async()=>{ track(await api('/api/import-unmanaged',{})); }}, 'Import manual mods'),
+      h('div',{class:'spacer'}),
+      h('button',{class:'btn sm danger', onclick:async()=>{ if(confirm('Turn off all mods? The game goes back to normal and your library is kept.')) { await act('/api/disable-all',{}); closeModal(); } }}, 'Turn off all mods'))
+  ), true);
+}
+async function saveCfg(patch) {
+  try { await api('/api/config', patch); } catch(e) { toast('Error', e.message, 'err'); }
+  await refresh();
+}
+async function pickGame() {
+  const r = await api('/api/pick-folder',{});
+  if (r.path) await saveCfg({game_path:r.path});
+}
+
+/* ---------------- modal / toasts ---------------- */
+function showModal(content, small) {
+  closeModal();
+  const m = h('div',{class:`glass modal ${small?'sm':''}`}, h('button',{class:'btn icon x', onclick:closeModal}, '✕'), content);
+  const v = h('div',{class:'veil', id:'veil', onclick:e=>{ if (e.target===v) closeModal(); }}, m);
+  document.body.append(v);
+  return m;
+}
+const closeModal = () => $('#veil')?.remove();
+addEventListener('keydown', e => { if (e.key==='Escape') { closeModal(); closeMenu(); } });
+
+let toastSeq = 0;
+function toast(title, text, kind) {
+  const id = 't'+(++toastSeq);
+  S.toasts[id] = {id, title, stage:text, status: kind==='err'?'error':'done', error: kind==='err'?text:'', progress:100, local:true, at:Date.now()};
+  renderDock();
+}
+function renderDock() {
+  const now = Date.now();
+  for (const [id,j] of Object.entries(S.toasts)) if (j.status!=='running' && j.at && now-j.at > (j.status==='error'?9000:4500)) delete S.toasts[id];
+  $('#dock').replaceChildren(...Object.values(S.toasts).map(j => h('div',{class:`glass job ${j.status==='error'?'err':j.status==='done'?'ok':''}`},
+    h('div',{class:'t'}, j.title),
+    h('div',{class:'s'}, j.status==='error' ? '⚠ '+j.error : j.status==='done' ? '✓ '+(j.stage||'Done') : j.stage+'…'),
+    j.status==='running' ? h('div',{class:'bar2'}, h('i',{style:`width:${j.progress||3}%`})) : null)));
+}
+
+/* ---------------- data ---------------- */
+let refreshing = false;
+async function refresh() {
+  if (refreshing) return; refreshing = true;
+  try {
+    const st = await api('/api/state');
+    S.state = st;
+    let changed = false;
+    for (const j of st.jobs) {
+      const t = S.toasts[j.id];
+      if (t || (j.status==='running' && !j.silent)) {
+        const was = t?.status;
+        S.toasts[j.id] = {...t, ...j};
+        if (j.status !== 'running' && was === 'running') { S.toasts[j.id].at = Date.now(); changed = true;
+          if (j.status==='done' && j.key) { const m = st.mods.find(x=>x.key===j.key); if (m) S.toasts[j.id].stage = m.active ? 'Installed and turned on. You can start the game' : 'Downloaded'; } }
+      }
+    }
+    const updates = st.mods.filter(m=>m.update).length;
+    if (updates > (S.updates||0)) toast('Updates available', `Mods with a new version: ${updates}`, 'ok');
+    S.updates = updates;
+    const g = st.game;
+    $('#gameDot').className = 'dot ' + (!g.found ? 'bad' : g.running ? 'warn' : '');
+    $('#gameText').textContent = !g.found ? 'Game not found. Click to choose the folder' : (g.running ? 'Game running · ' : '') + g.path;
+    $('#btnPlay').disabled = !g.found || Object.values(S.toasts).some(j=>j.status==='running' && !j.local);
+    renderDock();
+    // re-render only when something actually changed (keeps hover, open selects, scroll)
+    const sig = JSON.stringify([st.mods, st.config, g, Object.values(S.toasts).map(j=>[j.id,j.status,j.progress,j.stage])]);
+    if (sig !== S.sig || changed) {
+      S.sig = sig;
+      softRender();
+    }
+  } catch(e) { $('#gameText').textContent = 'Lost connection to the manager: '+e.message; $('#gameDot').className='dot bad'; }
+  refreshing = false;
+}
+// full render, unless the user is typing in the search box or has a list open
+function softRender() {
+  if (!document.querySelector('.search input:focus, select:focus')) return render();
+  renderSlots(); renderCatalog();
+  if ($('#stamp')) $('#stamp').textContent = stampText();
+}
+const CATALOG_EVERY = 10*60*1000, CATALOG_RETRY = 60*1000;
+let catalogTimer, catalogLoading = false;
+async function loadCatalog(force) {
+  if (catalogLoading) return; catalogLoading = true;
+  clearTimeout(catalogTimer);
+  $('#btnRefresh').classList.add('spin');
+  const q = force ? '?force=1' : '';
+  try {
+    const [chars, gb] = await Promise.all([api('/api/characters'+q), api('/api/gb/mods'+q)]);
+    S.chars = chars; S.gb = gb; S.gbAt = Date.now(); S.gbErr = '';
+  } catch(e) { S.gbErr = e.message; }
+  $('#btnRefresh').classList.remove('spin');
+  catalogLoading = false;
+  softRender();
+  catalogTimer = setTimeout(()=>loadCatalog(true), S.gbErr ? CATALOG_RETRY : CATALOG_EVERY);
+}
+
+$('#btnSettings').onclick = openSettings;
+$('#gameChip').onclick = () => S.state?.game.found ? openSettings() : pickGame();
+$('#btnRefresh').onclick = async () => {
+  refresh(); await loadCatalog(true);
+  if (S.gbErr) toast('Catalog was not refreshed', S.gbErr, 'err');
+};
+$('#btnAdd').onclick = async () => { const r = await api('/api/pick-file',{}); if (r.path) track(await api('/api/install-local',{path:r.path})); };
+$('#btnPlay').onclick = async () => { try { await api('/api/launch',{}); toast('Starting', 'Silver Palace is starting', 'ok'); } catch(e){ toast('Error', e.message, 'err'); } };
+
+(async function loop(){
+  await refresh();
+  const busy = Object.values(S.toasts).some(j=>j.status==='running');
+  setTimeout(loop, busy ? 700 : 4000);
+})();
+loadCatalog();
+</script>
+</body>
+</html>

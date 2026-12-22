@@ -1,0 +1,8 @@
+# user data: config, downloaded mods, browser window profile
+data/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.exe

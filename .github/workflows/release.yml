@@ -1,0 +1,32 @@
+name: Build release
+
+# Push a tag like v1.3.0 -> GitHub builds the .exe from this code and publishes it in Releases.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller -r requirements.txt
+      - run: python tools/build_exe.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SilverPalaceModManager
+          path: dist/SilverPalaceModManager.exe
+      - if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -i "s#OWNER/REPO#$GITHUB_REPOSITORY#" docs/release-notes.md
+          gh release create "$GITHUB_REF_NAME" dist/SilverPalaceModManager.exe --title "Silver Palace Mod Manager $GITHUB_REF_NAME" --notes-file docs/release-notes.md
